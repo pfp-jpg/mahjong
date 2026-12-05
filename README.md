@@ -3,7 +3,7 @@
 麻雀をまったく知らない人でも、チュートリアルでルールを覚えて、CPUと対戦できるブラウザゲームです。
 インストールも登録も不要です。
 
-**▶ 遊ぶ：https://YOUR-NAME.github.io/hajimete-mahjong/**
+**▶ 遊ぶ：https://pfp-jpg.github.io/mahjong/**
 
 ![タイトル画面](images/screenshot-title.png)
 
@@ -50,6 +50,7 @@ node tests/engine-test.js 20
 ## ファイル構成
 
 ```
+LICENSE             ライセンス（MIT）
 index.html          画面の骨組みとメタ情報
 css/style.css       見た目
 js/engine.js        麻雀のルール・点数計算・CPU
@@ -67,7 +68,7 @@ tests/              テスト
 
 | 内容 | 提供 |
 |---|---|
-| 企画・画面デザイン案 | YOUR-NAME |
+| 企画・画面デザイン案 | [pfp-jpg](https://github.com/pfp-jpg) |
 | プログラム制作の支援 | [Claude](https://claude.com/)（Anthropic） |
 | 見出し・牌の文字フォント | [Shippori Mincho B1](https://fonts.google.com/specimen/Shippori+Mincho+B1)（SIL Open Font License） |
 | 本文フォント | [Zen Kaku Gothic New](https://fonts.google.com/specimen/Zen+Kaku+Gothic+New)（SIL Open Font License） |
@@ -89,4 +90,6 @@ tests/              テスト
 
 ## ライセンス
 
-未定です。
+[MITライセンス](LICENSE)です。著作権表示とライセンス文を残せば、自由に利用・改造・再配布できます。
+
+Google Fonts のフォントや、遊ぶ人が追加した画像・音楽には、それぞれのライセンスが適用されます。
