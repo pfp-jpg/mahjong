@@ -54,6 +54,8 @@ function idb(mode,fn){
     }catch(e){ng(e);}
   });
 }
+/* texture is a data URL (still image) or a blob URL (GIF, kept as is so it stays animated) */
+function setTexture(url){if(texture&&texture.startsWith('blob:'))URL.revokeObjectURL(texture);texture=url;}
 const put=(k,v)=>idb('readwrite',s=>v?s.put(v,k):s.delete(k)).then(()=>true,()=>false);
 const get=k=>idb('readonly',s=>s.get(k)).catch(()=>null);
 const FELTS=[['緑','radial-gradient(circle at 50% 45%,#1d8564,#0d4a39)'],['藍','radial-gradient(circle at 50% 45%,#2c5593,#122650)'],['紅','radial-gradient(circle at 50% 45%,#8e2c3c,#46101d)'],['墨','radial-gradient(circle at 50% 45%,#3b3847,#17151f)']];
@@ -329,7 +331,7 @@ function openSettings(){
   const slot=(k,l)=>`<label for="m-${k}">${l}</label><span><input class="file" id="m-${k}" type="file" accept="audio/*"> <span id="ms-${k}" style="font-size:12px;color:var(--jade)">${Sound.has(k)?'読み込み済み':'内蔵曲'}</span> ${Sound.has(k)?`<button class="btn" data-del="${k}" style="padding:2px 10px;font-size:12px">内蔵曲に戻す</button>`:''}</span>`;
   const d=overlay(`<h2>設定</h2><div class="set">${range('bgm','音楽の音量')}${range('se','効果音の音量')}<label for="s-speed">CPUの速さ</label><select id="s-speed" class="btn" style="width:160px;background:#140d2e">${['ゆっくり','ふつう','はやい'].map((n,i)=>`<option value="${i}" ${cfg.speed===i?'selected':''}>${n}</option>`).join('')}</select>${chk('guide','数字ガイド','牌の左上に数字を表示')}${chk('twice','誤操作防止','2回クリックで捨てる')}</div>
   <h4>雀卓の見た目（背景はそのまま、卓の面だけ変わります）</h4><p>${FELTS.map((f,i)=>`<button class="sw ${cfg.felt===i?'on':''}" data-f="${i}" style="background:${f[1]}" aria-label="${f[0]}" title="${f[0]}"></button>`).join('')}${texture?`<button class="sw ${cfg.felt==='img'?'on':''}" data-f="img" style="background:url('${texture}') center/cover" aria-label="アップロード画像"></button>`:''}</p>
-  <div class="set"><label for="s-tex">画像をアップロード</label><span><input class="file" id="s-tex" type="file" accept="image/*"> <span id="texmsg" style="font-size:12px"></span></span>${range('dim','画像の暗さ')}</div>
+  <div class="set"><label for="s-tex">画像・GIFをアップロード</label><span><input class="file" id="s-tex" type="file" accept="image/*"> <span id="texmsg" style="font-size:12px"></span></span>${range('dim','画像の暗さ')}</div>
   <h4>音楽を差し替える（<a href="https://opentracks.com/" target="_blank" rel="noopener" style="color:var(--gold)">OpenTracks</a> などでダウンロードした mp3 を選択）</h4><div class="set">${slot('title','タイトル画面')}${slot('game','対局中')}${slot('riichi','リーチ中')}</div><div class="row-btns"><button class="btn gold" id="s-close">閉じる</button></div>`,'sub');
   for(const k of ['bgm','se','dim'])d.querySelector('#s-'+k).oninput=e=>{cfg[k]=+e.target.value;save();applyCfg();};
   d.querySelector('#s-se').onchange=()=>Sound.play('pon');
@@ -338,11 +340,21 @@ function openSettings(){
   d.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{cfg.felt=b.dataset.f==='img'?'img':+b.dataset.f;save();applyCfg();openSettings();});
   d.querySelector('#s-tex').onchange=e=>{
     const f=e.target.files[0];if(!f)return;
+    const fail=t=>{d.querySelector('#texmsg').textContent=t;};
+    const use=(url,stored)=>{
+      setTexture(url);cfg.felt='img';save();applyCfg();openSettings();
+      put('texture',stored).then(ok=>{if(!ok)choose('<p>この画像は今回だけ使えます。ブラウザに保存できなかったため、次回は選び直してください。</p>',[['OK','gold']]);});
+    };
+    if(f.type==='image/gif'){
+      if(f.size>15*1024*1024)return fail('GIFは15MBまでにしてください。');
+      const url=URL.createObjectURL(f),im=new Image();
+      im.onload=()=>use(url,f);im.onerror=()=>{URL.revokeObjectURL(url);fail('このGIFは読み込めませんでした。');};im.src=url;return;
+    }
     const r=new FileReader();
     r.onload=()=>{const im=new Image();im.onload=()=>{
       const k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,im.width*k);c.height=Math.max(1,im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-      texture=c.toDataURL('image/jpeg',.88);cfg.felt='img';save();applyCfg();put('texture',texture);openSettings();
-    };im.onerror=()=>{d.querySelector('#texmsg').textContent='この画像は読み込めませんでした。JPGかPNGを選んでください。';};im.src=r.result;};
+      const url=c.toDataURL('image/jpeg',.88);use(url,url);
+    };im.onerror=()=>fail('この画像は読み込めませんでした。JPG・PNG・GIFを選んでください。');im.src=r.result;};
     r.readAsDataURL(f);
   };
   for(const k of ['title','game','riichi'])d.querySelector('#m-'+k).onchange=async e=>{
