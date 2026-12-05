@@ -19,6 +19,6 @@ function decorate(){
   fit();applyCfg();mainMenu();Sound.music('title');
   const wake=()=>Sound.init();
   addEventListener('pointerdown',wake);addEventListener('keydown',wake);
-  const t=await get('texture');if(t){texture=t;applyCfg();}
+  const t=await get('texture');if(t){setTexture(typeof t==='string'?t:URL.createObjectURL(t));applyCfg();}
   for(const k of ['title','game','riichi']){const b=await get('bgm-'+k);if(b)Sound.preload(k,b);}
 })();
