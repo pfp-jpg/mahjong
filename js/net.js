@@ -6,6 +6,9 @@
 const PEER_URL='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const CODE_CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PROTO=1;
+/* 仲介サーバー。空のままなら PeerJS の公開サーバーを使う。
+   自前サーバーを使うときは例のように書く: {host:'your-app.onrender.com',port:443,secure:true,path:'/'} */
+const PEER_SERVER={};
 let peerLoad=null;
 function loadPeer(){
   if(window.Peer)return Promise.resolve();
@@ -23,8 +26,8 @@ const ROUNDS={1:'1局',4:'東風戦',8:'半荘戦'};
 function openPeer(id){
   return new Promise((ok,ng)=>{
     let done=false;
-    const p=id?new Peer(id,{debug:0}):new Peer({debug:0});
-    const to=setTimeout(()=>{if(done)return;done=true;try{p.destroy();}catch(e){}ng({type:'timeout'});},12000);
+    const p=id?new Peer(id,Object.assign({debug:0},PEER_SERVER)):new Peer(Object.assign({debug:0},PEER_SERVER));
+    const to=setTimeout(()=>{if(done)return;done=true;try{p.destroy();}catch(e){}ng({type:'timeout'});},30000);
     p.on('open',()=>{if(done)return;done=true;clearTimeout(to);ok(p);});
     p.on('error',e=>{if(done)return;done=true;clearTimeout(to);try{p.destroy();}catch(_){}ng(e);});
     p.on('disconnected',()=>{try{p.reconnect();}catch(e){}});
@@ -33,7 +36,7 @@ function openPeer(id){
 function errText(e){
   const t=e&&e.type;
   if(t==='script')return '通信用ライブラリを読み込めませんでした。インターネットにつながっているか確認してください。';
-  if(t==='timeout')return 'つながるまでに時間がかかっています。ネットワークを確認して、もう一度試してください。';
+  if(t==='timeout')return '仲介サーバーからの返事がありません（サーバーが混んでいるか、通信が遮断されています）。少し待ってからもう一度試してください。';
   if(t==='peer-unavailable')return 'この部屋コードの部屋が見つかりません。コードを確認してください。';
   if(t==='full')return e.why;
   if(t==='unavailable-id')return '部屋コードを作れませんでした。もう一度試してください。';
