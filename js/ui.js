@@ -90,11 +90,17 @@ function shout(s,word,big){
 
 /* ---- state ---- */
 const WHO=['あなた','右の人','向かい','左の人'];
+const WHO0=WHO.slice();
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function setWho(names){for(let i=0;i<4;i++)WHO[i]=i===0?'あなた':esc(names[i]||'CPU');}
+function resetWho(){WHO.splice(0,4,...WHO0);}
+let mp=null;/* multiplayer room (see net.js) */
+const hintOn=()=>cfg.hint&&!(mp&&!mp.hints);
 const LEVELS=[null,['やさしい','思いつきで打つことも多い相手'],['ふつう','手を素直に進め、リーチには少し警戒する'],['つよい','残り枚数や安全な牌まで考えて打つ']];
 let G=null,pending=null,paused=false,logs=[],level=2,tut=null,riichiMode=false,selected=-1,lastS=-1;
 const gameAlive=g=>g===G&&!g.dead;
 function sleep(g,ms){
-  return new Promise((ok,ng)=>{let left=ms;const step=()=>{if(!gameAlive(g))return ng(new Abort());if(!paused&&!$('.over'))left-=50;if(left<=0)return ok();setTimeout(step,50);};step();});
+  return new Promise((ok,ng)=>{let left=ms;const step=()=>{if(!gameAlive(g))return ng(new Abort());if(!paused&&(mp||!$('.over')))left-=50;if(left<=0)return ok();setTimeout(step,50);};step();});
 }
 const pace=ms=>ms*[1.7,1,.45][cfg.speed];
 function ask(kind,g,s,o){return new Promise((ok,ng)=>{riichiMode=false;selected=-1;pending={kind,o,g,ok:a=>{pending=null;riichiMode=false;render();ok(a);},ng};render();});}
@@ -103,6 +109,7 @@ function log(m){logs.unshift(m);logs=logs.slice(0,16);}
 const io={
   async turn(g,s,o){
     if(s===0)return ask('turn',g,s,o);
+    if(isRemote(s))return netAsk('turn',s,o,g);
     await sleep(g,pace(520));
     if(tut)return {type:'discard',tile:g.p[s].drawn??o.discards[0]};
     return AI.turn(g,s,o,level);
@@ -114,10 +121,13 @@ const io={
       Sound.play('ok');return ask('call',g,s,o);
     }
     if(tut)return {type:'pass'};
+    if(isRemote(s)){if(!(o.ron||o.pon||o.kan||o.chi.length))return {type:'pass'};return netAsk('call',s,o,g);}
     return AI.call(g,s,o,level);
   },
-  async event(n,d,g){
-    if(n==='deal'){logs=[];log(`<b>${g.roundName()}</b> 開始`);lastS=-1;Sound.music('game');Sound.play('deal');render();await sleep(g,700);}
+  event:(n,d,g)=>netEvent(n,d,g)
+};
+async function uiEvent(n,d,g){
+    if(n==='deal'){hideWait();logs=[];log(`<b>${g.roundName()}</b> 開始`);lastS=-1;Sound.music('game');Sound.play('deal');render();await sleep(g,700);}
     else if(n==='draw'){render();if(d.s===0){Sound.play('draw');if(g.p[0].riichi)await sleep(g,pace(450));}}
     else if(n==='discard'){lastS=d.s;log(`${WHO[d.s]}：${NAMES[d.t]} を捨てた`);Sound.play('discard');render();await sleep(g,pace(330));}
     else if(n==='call'){
@@ -127,8 +137,9 @@ const io={
     else if(n==='stick'){Sound.play('coin');render();}
     else if(n==='dora'){render();}
     else if(n==='result'){await showResult(g,d.res,d.over);}
-  }
-};
+}
+function showWait(){hideWait();const e=document.createElement('div');e.className='waitmsg';e.textContent='ほかのプレイヤーを待っています…';stage.appendChild(e);}
+function hideWait(){document.querySelectorAll('.waitmsg').forEach(e=>e.remove());}
 
 /* ---- rendering ---- */
 function waitText(g,waits){
@@ -163,7 +174,7 @@ function render(){
   if(pd&&pd.kind==='turn'){
     legal=riichiMode?pd.o.riichi:pd.o.discards;
     if(tut&&step){if(step.type==='discard'||(step.type==='riichi'&&riichiMode)){legal=[step.tile];must=step.tile;}else legal=[];}
-    else if(cfg.hint&&!me.riichi){
+    else if(hintOn()&&!me.riichi){
       const b=bestDiscard(g,0,pd.o,3);rec=b.best.t;
       if(pd.o.tsumo)advice='<b>ツモ</b>できます！ ボタンを押してあがりましょう。';
       else if(b.fold)advice=`相手がリーチ中です。あがりより守りを優先して、安全度の高い ${tile(rec)} がおすすめ。`;
@@ -171,7 +182,7 @@ function render(){
       else advice=`おすすめは ${tile(rec)}。テンパイまで、あと${b.best.sh}回の有効な入れ替え。手が進む牌は残り約${b.best.uke}枚。`;
     }
   }
-  const threat=cfg.hint&&!tut&&g.p.some((p,q)=>q&&p.riichi);
+  const threat=hintOn()&&!tut&&g.p.some((p,q)=>q&&p.riichi);
   const tcls=(t,isDrawn)=>{
     let c=isDrawn?'drawn ':'';
     if(legal){c+=legal.includes(t)?'can ':'no ';}
@@ -200,7 +211,7 @@ function render(){
       if(o.kan&&!tut)btns.push(['カン','blue',{type:'kan'}]);
       if(!tut)o.chi.forEach((need,i)=>btns.push([`チー ${need.map(t=>tile(t)).join('')}`,'green',{type:'chi',index:i}]));
       if(!tut)btns.push(['スキップ','',{type:'pass'}]);
-      if(cfg.hint&&!tut){
+      if(hintOn()&&!tut){
         const a=AI.call(g,0,o,3);
         advice=`${WHO[o.from]}の ${tile(o.tile)} を使えます。<br>おすすめ：<b>${a.type==='ron'?'ロン（あがり）':a.type==='pass'?'スキップ':a.type==='pon'?'ポン':'チー'}</b>${!o.ron&&a.type==='pass'?'<br><small>鳴くとリーチができなくなり、役がなくなることもあります。</small>':''}`;
       }
@@ -226,7 +237,7 @@ function render(){
     e.onclick=act;e.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();act(ev);}};
   });
   /* info */
-  $('#info').innerHTML=`<h3>${tut?'チュートリアル':'CPU：'+LEVELS[level][0]}</h3><div>ドラ表示牌 <span class="tiles">${g.dora.map(t=>tile(t)).join('')}</span></div><div>ドラ（持つと得点アップ） <span class="tiles">${g.dora.map(t=>tile(doraFrom(t))).join('')}</span></div>`;
+  $('#info').innerHTML=`<h3>${tut?'チュートリアル':mp?'ルーム '+mp.code:'CPU：'+LEVELS[level][0]}</h3><div>ドラ表示牌 <span class="tiles">${g.dora.map(t=>tile(t)).join('')}</span></div><div>ドラ（持つと得点アップ） <span class="tiles">${g.dora.map(t=>tile(doraFrom(t))).join('')}</span></div>`;
   /* coach */
   const co=$('#coach');
   if(tut){co.className='panel talk';co.innerHTML=`<h3>コーチ</h3>${step&&pd?step.say:tut.idle}`;}
@@ -238,7 +249,7 @@ function render(){
       if(sh===0){const w=waitsOf(me.hand,me.melds);st=`<p><b style="color:var(--jade)">テンパイ！</b> 待ち：${waitText(g,w)}</p>${g.furiten(0)?'<p style="color:#ff9b8a"><b>フリテン</b>：今はロンできません（ツモならOK）。</p>':''}`;}
       else st=`<p>テンパイまで あと<b>${sh}</b>歩</p>`;
     }
-    co.innerHTML=`<h3>あなたの手</h3><p>自分の風：<b>${NAMES[g.seatWind(0)]}</b>${g.dealer===0?'（親：点数1.5倍）':''}</p>${st}${me.riichi?'<p>リーチ中。あがり牌が来るまで自動で捨てます。</p>':''}${cfg.hint&&advice?`<hr style="border-color:var(--line)"><h3>ヒント</h3><p>${advice}</p>`:''}${riichiMode?'<p><b>光っている牌</b>から、捨てる牌を選んでリーチ。</p>':''}`;
+    co.innerHTML=`<h3>あなたの手</h3><p>自分の風：<b>${NAMES[g.seatWind(0)]}</b>${g.dealer===0?'（親：点数1.5倍）':''}</p>${st}${me.riichi?'<p>リーチ中。あがり牌が来るまで自動で捨てます。</p>':''}${hintOn()&&advice?`<hr style="border-color:var(--line)"><h3>ヒント</h3><p>${advice}</p>`:''}${riichiMode?'<p><b>光っている牌</b>から、捨てる牌を選んでリーチ。</p>':''}`;
   }
   $('#log').innerHTML='<h3>できごと</h3>'+logs.map(l=>`<div>${l}</div>`).join('');
 }
@@ -266,25 +277,26 @@ async function showResult(g,res,over){
     html=`<h2>${WHO[res.s]}の${res.from==null?'ツモ':'ロン'}あがり！ ${big?`<span style="color:var(--gold)">${big}</span>`:''}</h2><p>${res.from==null?'自分で引いた牌であがりました。':`${WHO[res.from]}が捨てた牌であがりました。`}</p><p><span class="tiles">${res.hand.map(t=>tile(t)).join('')}<span style="width:12px"></span>${tile(res.tile)}<span style="width:12px"></span>${res.melds.map(m=>meldHtml(m,res.s)).join(' ')}</span></p><p>ドラ表示牌 ${res.dora.map(t=>tile(t)).join('')}${res.ura.length?` 裏 ${res.ura.map(t=>tile(t)).join('')}`:''}</p><table>${r.yaku.map((y,i)=>`<tr class="yk" style="animation-delay:${i*.13}s"><td><b>${y[0]}</b></td><td>${ydesc(y[0])}</td><td>${r.yakuman?'役満':y[1]+'翻'}</td></tr>`).join('')}</table><h2 style="margin-top:12px;color:var(--gold)">${r.yakuman?'':`${r.han}翻 ${r.fu}符　`}${res.pay.total}点</h2>`;
   }else{
     Sound.play('draw_end');
-    html=`<h2>流局（引き分け）</h2><p>山の牌がなくなりました。テンパイの人は、そうでない人から点をもらえます。</p>${[0,1,2,3].map(s=>`<p>${WHO[s]}：<b>${res.ten[s]?'テンパイ':'ノーテン'}</b>${res.ten[s]?` <span class="tiles">${g.p[s].hand.map(t=>tile(t)).join('')}</span>`:''}</p>`).join('')}`;
+    html=`<h2>流局（引き分け）</h2><p>山の牌がなくなりました。テンパイの人は、そうでない人から点をもらえます。</p>${[0,1,2,3].map(s=>`<p>${WHO[s]}：<b>${res.ten[s]?'テンパイ':'ノーテン'}</b>${res.ten[s]?` <span class="tiles">${(res.hands?res.hands[s]:g.p[s].hand).map(t=>tile(t)).join('')}</span>`:''}</p>`).join('')}`;
   }
   html+=`<table>${[0,1,2,3].map(s=>`<tr><td>${WHO[s]}</td><td style="font-variant-numeric:tabular-nums">${g.scores[s]}点</td><td style="color:${res.delta[s]<0?'#ff9b8a':'var(--jade)'}">${res.delta[s]>0?'+':''}${res.delta[s]||'±0'}</td></tr>`).join('')}</table>`;
   if(tut){await choose(html,[['次へ','gold']]);if(!gameAlive(g))throw new Abort();return;}
   await choose(html,[[over?'最終結果を見る':'次の局へ','gold']]);
+  if(mp&&!over&&gameAlive(g))showWait();
   if(!gameAlive(g))throw new Abort();
   if(over){
     const rank=[0,1,2,3].sort((a,b)=>g.scores[b]-g.scores[a]||a-b),my=rank.indexOf(0)+1;
     Sound.play(my===1?'win':'ok');if(my===1)burst(640,300,200,18);
-    const c=await choose(`<h2>対局終了　あなたは ${my}位</h2><table>${rank.map((s,i)=>`<tr><td><b>${i+1}位</b></td><td>${WHO[s]}</td><td>${g.scores[s]}点</td></tr>`).join('')}</table>`,[['タイトルへ'],['もう一度遊ぶ','gold']]);
+    const c=await choose(`<h2>対局終了　あなたは ${my}位</h2><table>${rank.map((s,i)=>`<tr><td><b>${i+1}位</b></td><td>${WHO[s]}</td><td>${g.scores[s]}点</td></tr>`).join('')}</table>`,mp?[['ロビーへもどる','gold']]:[['タイトルへ'],['もう一度遊ぶ','gold']]);
     if(!gameAlive(g))throw new Abort();
-    setTimeout(()=>c?startGame():toTitle(),0);
+    if(!mp)setTimeout(()=>c?startGame():toTitle(),0);
   }
 }
 
 /* ---- screens ---- */
 function closeAll(){document.querySelectorAll('.over,.call,.flash').forEach(e=>e.remove());$('#drawer').hidden=true;paused=false;}
 function quit(){if(G){G.dead=true;}if(pending){const p=pending;pending=null;p.ng(new Abort());}G=null;tut=null;closeAll();}
-function toTitle(){quit();$('#game').hidden=true;$('#sheetBtn').hidden=true;$('#title').hidden=false;mainMenu();Sound.music('title');}
+function toTitle(){netLeave();quit();$('#game').hidden=true;$('#sheetBtn').hidden=true;$('#title').hidden=false;mainMenu();Sound.music('title');}
 function showGame(){$('#sheetBtn').hidden=false;$('#title').hidden=true;$('#game').hidden=false;$('#field').innerHTML='';$('#info').innerHTML='';$('#coach').innerHTML='';$('#log').innerHTML='';$('#side').hidden=!!tut;applyCfg();syncSide();}
 const swallow=e=>{if(!(e instanceof Abort)){console.error(e);choose(`<h2>エラーが起きました</h2><p>タイトルに戻って、もう一度始めてください。</p><p><small>${String(e.message||e)}</small></p>`,[['タイトルへ','gold']]).then(toTitle);}};
 function startGame(){
@@ -292,8 +304,8 @@ function startGame(){
   G=new Game(io,{rounds:cfg.rounds});G.play().catch(swallow);
 }
 function syncSide(){
-  $('#side').innerHTML=`<h3>この対局</h3><label class="chk"><input type="checkbox" id="cHint" ${cfg.hint?'checked':''}>ヒントを表示（コーチ）</label><label class="chk"><input type="checkbox" id="cNo" ${cfg.nocall?'checked':''}>鳴かない（ポン・チーを聞かない）</label><div style="color:var(--mute);font-size:12px;margin-top:6px">牌をクリックして捨てます。<br>キーボード：←→で選び、Enter。<br>Esc：メニュー</div>`;
-  $('#cHint').onchange=e=>{cfg.hint=e.target.checked;save();render();};
+  $('#side').innerHTML=`<h3>この対局</h3>${mp&&!mp.hints?'<div style="color:var(--mute);font-size:12px">この部屋はヒントなしです</div>':`<label class="chk"><input type="checkbox" id="cHint" ${cfg.hint?'checked':''}>ヒントを表示（コーチ）</label>`}<label class="chk"><input type="checkbox" id="cNo" ${cfg.nocall?'checked':''}>鳴かない（ポン・チーを聞かない）</label><div style="color:var(--mute);font-size:12px;margin-top:6px">牌をクリックして捨てます。<br>キーボード：←→で選び、Enter。<br>Esc：メニュー</div>`;
+  if($('#cHint'))$('#cHint').onchange=e=>{cfg.hint=e.target.checked;save();render();};
   $('#cNo').onchange=e=>{cfg.nocall=e.target.checked;save();if(cfg.nocall&&pending&&pending.kind==='call'&&!pending.o.ron)pending.ok({type:'pass'});};
 }
 function mainMenu(){
@@ -301,7 +313,7 @@ function mainMenu(){
   bindMenu();
 }
 function playMenu(){
-  $('#menuList').innerHTML=`<div style="color:var(--gold);font-size:13px;padding:0 14px">相手の強さを選んでください</div>${[1,2,3].map(l=>`<button class="item" data-l="${l}">${LEVELS[l][0]}<small>${LEVELS[l][1]}</small></button>`).join('')}<div style="display:flex;gap:8px;padding:8px 14px">${[[1,'1局だけ'],[4,'東風戦（4局〜）'],[8,'半荘戦（8局〜）']].map(r=>`<button class="btn ${cfg.rounds===r[0]?'on':''}" data-r="${r[0]}" style="font-size:12px;padding:6px 10px">${r[1]}</button>`).join('')}</div><button class="item minor" data-m="back">← もどる</button>`;
+  $('#menuList').innerHTML=`<div style="color:var(--gold);font-size:13px;padding:0 14px">相手の強さを選んでください</div>${[1,2,3].map(l=>`<button class="item" data-l="${l}">${LEVELS[l][0]}<small>${LEVELS[l][1]}</small></button>`).join('')}<div style="display:flex;gap:8px;padding:8px 14px">${[[1,'1局だけ'],[4,'東風戦（4局〜）'],[8,'半荘戦（8局〜）']].map(r=>`<button class="btn ${cfg.rounds===r[0]?'on':''}" data-r="${r[0]}" style="font-size:12px;padding:6px 10px">${r[1]}</button>`).join('')}</div><div style="color:var(--gold);font-size:13px;padding:8px 14px 0">友だちと遊ぶ（2〜4人・CPUで穴埋め）</div><button class="item mid" data-m="host">部屋をつくる</button><button class="item mid" data-m="join">部屋に入る<small>部屋コードを入力</small></button><button class="item minor" data-m="back">← もどる</button>`;
   bindMenu();
 }
 function bindMenu(){
@@ -309,14 +321,15 @@ function bindMenu(){
     Sound.init();Sound.play('click');
     const d=b.dataset;
     if(d.m==='tut')startTutorial();else if(d.m==='play')playMenu();else if(d.m==='set')openSettings();else if(d.m==='back')mainMenu();
+    else if(d.m==='host')hostRoom();else if(d.m==='join')joinRoom();
     else if(d.r){cfg.rounds=+d.r;save();playMenu();}
     else if(d.l){cfg.level=+d.l;save();Sound.play('pon');startGame();}
   });
 }
 function openMenu(){
   if($('#game').hidden)return;
-  const dr=$('#drawer');dr.hidden=false;paused=true;
-  dr.innerHTML=`<div class="bar"><h2>一時停止</h2><div id="menuList2" class="abs" style="left:56px;bottom:100px;width:380px;display:flex;flex-direction:column;gap:6px"><button class="item" data-x="resume">対局にもどる</button><button class="item" data-x="set">設定</button><button class="item" data-x="sheet">早見表</button><button class="item" data-x="again">${tut?'チュートリアルを最初から':'最初からやり直す'}</button><button class="item" data-x="quit">ゲームをやめる<small>タイトルへ</small></button></div></div>`;
+  const dr=$('#drawer');dr.hidden=false;paused=!mp;
+  dr.innerHTML=`<div class="bar"><h2>${mp?'メニュー':'一時停止'}</h2><div id="menuList2" class="abs" style="left:56px;bottom:100px;width:380px;display:flex;flex-direction:column;gap:6px"><button class="item" data-x="resume">対局にもどる</button><button class="item" data-x="set">設定</button><button class="item" data-x="sheet">早見表</button>${mp?'':`<button class="item" data-x="again">${tut?'チュートリアルを最初から':'最初からやり直す'}</button>`}<button class="item" data-x="quit">${mp?(mp.role==='host'?'部屋をとじる':'対局をぬける'):'ゲームをやめる'}<small>タイトルへ</small></button></div></div>`;
   dr.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{
     Sound.play('click');const x=b.dataset.x;
     if(x==='resume')closeMenu();else if(x==='set')openSettings();else if(x==='sheet')openSheet();else if(x==='again'){tut?startTutorial():startGame();}else toTitle();
