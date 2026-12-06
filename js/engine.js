@@ -410,7 +410,7 @@ class Game{
     const n=ten.filter(Boolean).length,delta=[0,0,0,0];
     if(n>0&&n<4)for(let s=0;s<4;s++){delta[s]=ten[s]?3000/n:-3000/(4-n);this.scores[s]+=delta[s];}
     const dealerTen=ten[this.dealer];
-    const res={type:'draw',ten,delta};
+    const res={type:'draw',ten,delta,hands:this.p.map(p=>p.hand.slice())};
     this.honba++;if(!dealerTen)this.kyoku++;
     return res;
   }
