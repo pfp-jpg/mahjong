@@ -8,7 +8,7 @@ const CODE_CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PROTO=1;
 /* 仲介サーバー。空のままなら PeerJS の公開サーバーを使う。
    自前サーバーを使うときは例のように書く: {host:'your-app.onrender.com',port:443,secure:true,path:'/'} */
-const PEER_SERVER={};
+const PEER_SERVER={host:'mahjong-peer-server.onrender.com',port:443,secure:true,path:'/'};
 let peerLoad=null;
 function loadPeer(){
   if(window.Peer)return Promise.resolve();
