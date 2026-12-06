@@ -37,9 +37,8 @@
 2. 友だちは別の端末で「部屋に入る」を押し、コードを入力します（ロビーの「リンクをコピー」で渡したURLを開いてもOK）
 3. 2人以上そろったら、ホストが「対局をはじめる」を押します
 
-- 通信はブラウザ同士（WebRTC）で行い、接続の仲介だけ PeerJS の公開サーバーを使います
+- 通信は Firebase Realtime Database（Google）を経由します。ネットワークが違っても、ふつうのWebサイトにつながる環境なら参加できます
 - **ホストがページを閉じると部屋は終了します。** ゲスト側が抜けた席はCPUが引き継ぎます
-- 厳しいネットワーク（会社・学校のWi-Fi等）では接続できないことがあります（中継サーバー未使用）
 - ゲームはホストのブラウザで動くため、ホストが開発者ツールで他人の手牌を見ることは技術的には可能です。身内向けの遊びとしてお使いください
 - 手番の時間制限はありません
 
@@ -72,6 +71,7 @@ js/engine.js        麻雀のルール・点数計算・CPU
 js/audio.js         効果音と内蔵BGM
 js/ui.js            画面の描画と操作
 js/net.js           オンライン対戦（部屋の作成・参加・同期）
+database.rules.json Firebaseのデータベースルール（Firebaseコンソールに貼る用）
 js/tutorial.js      チュートリアル
 js/boot.js          起動処理
 icons/              ウェブアイコン
@@ -89,7 +89,7 @@ tests/              テスト
 | 見出し・牌の文字フォント | [Shippori Mincho B1](https://fonts.google.com/specimen/Shippori+Mincho+B1)（SIL Open Font License） |
 | 本文フォント | [Zen Kaku Gothic New](https://fonts.google.com/specimen/Zen+Kaku+Gothic+New)（SIL Open Font License） |
 | 牌の絵・アイコン | このプロジェクト用に作成 |
-| オンライン通信 | [PeerJS](https://peerjs.com/)（MIT License）。CDNから読み込み |
+| オンライン通信 | [Firebase](https://firebase.google.com/)（Google）。CDNから読み込み |
 | 効果音・内蔵BGM | ブラウザ（Web Audio API）でプログラムから生成 |
 
 フォントは Google Fonts から読み込んでいます。
