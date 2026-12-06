@@ -34,6 +34,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.tile[tabindex]:fo
 .item small{font:500 13px var(--sans);color:var(--mute)}
 .item:hover,.item:focus-visible{background:linear-gradient(90deg,rgba(242,197,92,.28),transparent);transform:translateX(10px)}
 .item.minor{font-size:19px}
+.item.mid{font-size:24px;padding:5px 14px}
 #credit{position:absolute;left:60px;bottom:26px;font-size:12px;color:var(--mute)}
 /* table */
 .felt{position:absolute;border-radius:22px;background:#12604a center/cover;border:10px solid #2b1a12;box-shadow:0 0 0 2px #8a6436,0 24px 60px rgba(0,0,0,.6),inset 0 0 90px rgba(0,0,0,.45);box-sizing:border-box;overflow:hidden}
@@ -58,6 +59,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.tile[tabindex]:fo
 #center .mid{position:absolute;inset:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font:800 19px var(--serif);line-height:1.3}
 #center .mid small{font:500 11px var(--sans);color:var(--mute)}
 .pl{position:absolute;width:104px;text-align:center;font-size:12px;line-height:1.35;border-radius:6px;padding:2px 0;font-variant-numeric:tabular-nums}
+.pl{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pl b{font:800 14px var(--serif)}
 .pl.turn{background:rgba(242,197,92,.22);box-shadow:0 0 12px rgba(242,197,92,.6)}
 .pl.rch{border-bottom:4px solid var(--red)}
@@ -133,4 +135,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,.tile[tabindex]:fo
 @keyframes yk{from{opacity:0;transform:translateX(-30px)}}
 #rotate{display:none;position:absolute;left:16px;right:16px;bottom:24px;text-align:center;font-size:13px;color:var(--mute)}
 @media (orientation:portrait) and (max-width:700px){#rotate{display:block}}
+.code{font:800 54px var(--serif);letter-spacing:.18em;color:var(--gold);line-height:1}
+.txt{font:inherit;padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:#140d2e;color:var(--text);width:240px;box-sizing:border-box}
+.msg{min-height:1.6em;color:#ff9b8a;margin:8px 0 0}
+.waitmsg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:19;background:var(--panel);border:1px solid var(--gold);border-radius:10px;padding:14px 26px;font-size:18px;font-weight:700}
+.over.room,.over.form{z-index:21}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important}.call{animation:none}}
