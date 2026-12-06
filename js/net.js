@@ -1,21 +1,145 @@
 'use strict';
 /*
   Multiplayer. The host's browser runs the game (host = seat 0); guests only send their choices.
-  Connections are WebRTC data channels brokered by the public PeerJS server. The room code is the peer id.
+  Messages travel through Firebase Realtime Database (anonymous auth). The room code is the room id.
+  FbPeer/FbConn below imitate the small part of the PeerJS API that this file uses.
 */
-const PEER_URL='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const CODE_CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PROTO=1;
-/* 仲介サーバー。空のままなら PeerJS の公開サーバーを使う。
-   自前サーバーを使うときは例のように書く: {host:'your-app.onrender.com',port:443,secure:true,path:'/'} */
-const PEER_SERVER={host:'mahjong-peer-server.onrender.com',port:443,secure:true,path:'/'};
-let peerLoad=null;
+/* ---------- Firebase transport ---------- */
+const FB_CONFIG={
+  apiKey:"AIzaSyB69-Zz4ZSvdWkj81DuD3YLMkVdqpIxRZ8",
+  authDomain:"mahjong-7d714.firebaseapp.com",
+  databaseURL:"https://mahjong-7d714-default-rtdb.firebaseio.com",
+  projectId:"mahjong-7d714",
+  appId:"1:228172357222:web:ae5ea71a965620d5f257a7"
+};
+const FB_VER='10.12.2';
+let fbLoad=null,fbApp=null,fbUser=null;
 function loadPeer(){
-  if(window.Peer)return Promise.resolve();
-  return peerLoad||(peerLoad=new Promise((ok,ng)=>{
-    const s=document.createElement('script');s.src=PEER_URL;s.onload=ok;
-    s.onerror=()=>{peerLoad=null;ng({type:'script'});};document.head.appendChild(s);
-  }));
+  if(window.firebase&&firebase.database)return Promise.resolve();
+  return fbLoad||(fbLoad=(async()=>{
+    for(const n of ['app','auth','database'])
+      await new Promise((ok,ng)=>{
+        const s=document.createElement('script');
+        s.src='https://www.gstatic.com/firebasejs/'+FB_VER+'/firebase-'+n+'-compat.js';
+        s.onload=ok;s.onerror=()=>ng({type:'script'});document.head.appendChild(s);
+      });
+  })().catch(e=>{fbLoad=null;throw e;}));
+}
+async function fbInit(){
+  if(!fbApp)fbApp=firebase.apps.length?firebase.app():firebase.initializeApp(FB_CONFIG);
+  if(!fbUser){
+    try{fbUser=(await firebase.auth().signInAnonymously()).user;}
+    catch(e){throw {type:'auth',code:e&&e.code};}
+  }
+  return firebase.database();
+}
+const fbErr=e=>e&&e.type?e:{type:e&&e.code==='PERMISSION_DENIED'?'perm':'network',code:e&&e.code,message:e&&e.message};
+class Emitter{
+  constructor(){this._h={};}
+  on(n,f){(this._h[n]=this._h[n]||[]).push(f);return this;}
+  emit(n,...a){(this._h[n]||[]).slice().forEach(f=>{try{f(...a);}catch(e){console.error(e);}});}
+}
+class FbConn extends Emitter{
+  constructor(peer,remote,host){super();this.peer=peer;this.remote=remote;this.host=host;this.closed=false;}
+  _push(obj){
+    const p=this.peer,base='rooms/'+p.code;
+    const r=this.host?p.db.ref(base+'/to/'+this.remote).push({m:JSON.stringify(obj)})
+                     :p.db.ref(base+'/from').push({u:p.cid,m:JSON.stringify(obj)});
+    r.catch(e=>this.emit('error',fbErr(e)));
+  }
+  send(obj){if(!this.closed)this._push(obj);}
+  close(){
+    if(this.closed)return;
+    if(this.host)this._push({__fb:'close'});
+    else this.peer._leaveRoom();
+    this._closed();
+  }
+  _closed(){
+    if(this.closed)return;this.closed=true;
+    if(this.host)this.peer.conns.delete(this.remote);
+    this.emit('close');
+  }
+}
+class FbPeer extends Emitter{
+  constructor(id){
+    super();this.id=id;this.destroyed=false;this.owned=false;this.conns=new Map();this.offs=[];
+    this.cid=null;this.code=null;this.db=null;
+    this._boot(id);
+  }
+  _err(e){if(!this.destroyed)this.emit('error',fbErr(e));}
+  _watch(ref,type,fn){const h=ref.on(type,fn,e=>this._err(e));this.offs.push(()=>ref.off(type,h));}
+  async _boot(id){
+    try{
+      this.db=await fbInit();
+      if(this.destroyed)return;
+      this.cid=fbUser.uid+'_'+Math.random().toString(36).slice(2,8);
+      if(!id){this.emit('open',this.cid);return;}
+      this.code=id.replace(/^hjmj-/,'');
+      const base='rooms/'+this.code;
+      const r=await this.db.ref(base+'/host').transaction(cur=>cur===null?fbUser.uid:undefined);
+      if(this.destroyed)return;
+      if(!r.committed){this.emit('error',{type:'unavailable-id'});return;}
+      this.owned=true;
+      this.db.ref(base).onDisconnect().remove();
+      this._watch(this.db.ref(base+'/from'),'child_added',s=>this._hostIn(s));
+      this._watch(this.db.ref(base+'/pres'),'child_removed',s=>{const c=this.conns.get(s.key);if(c)c._closed();});
+      this.emit('open',id);
+    }catch(e){this._err(e);}
+  }
+  _hostIn(s){
+    const v=s.val();s.ref.remove().catch(()=>{});
+    if(!v||typeof v.m!=='string'||typeof v.u!=='string')return;
+    let msg;try{msg=JSON.parse(v.m);}catch(e){return;}
+    let c=this.conns.get(v.u);
+    if(!c){
+      if(!msg||msg.t!=='hello')return;
+      c=new FbConn(this,v.u,true);this.conns.set(v.u,c);this.emit('connection',c);
+    }
+    if(!c.closed)c.emit('data',msg);
+  }
+  connect(id){
+    const c=new FbConn(this,null,false);
+    this._join(id,c);
+    return c;
+  }
+  async _join(id,c){
+    try{
+      this.code=id.replace(/^hjmj-/,'');
+      const base='rooms/'+this.code,db=this.db;
+      const h=await db.ref(base+'/host').once('value');
+      if(this.destroyed)return;
+      if(!h.exists()){this.emit('error',{type:'peer-unavailable'});return;}
+      const pres=db.ref(base+'/pres/'+this.cid);
+      await pres.set(true);pres.onDisconnect().remove();
+      const to=db.ref(base+'/to/'+this.cid);
+      to.onDisconnect().remove();
+      this._watch(to,'child_added',s=>{
+        const v=s.val();s.ref.remove().catch(()=>{});
+        if(!v||typeof v.m!=='string')return;
+        let msg;try{msg=JSON.parse(v.m);}catch(e){return;}
+        if(msg&&msg.__fb==='close'){c._closed();return;}
+        c.emit('data',msg);
+      });
+      this._watch(db.ref(base+'/host'),'value',s=>{if(!s.exists())c._closed();});
+      c.emit('open');
+    }catch(e){this._err(e);}
+  }
+  _leaveRoom(){
+    if(!this.db||!this.code||this.id)return;
+    const base='rooms/'+this.code+'/';
+    this.db.ref(base+'pres/'+this.cid).remove().catch(()=>{});
+    this.db.ref(base+'to/'+this.cid).remove().catch(()=>{});
+  }
+  destroy(){
+    if(this.destroyed)return;
+    this.destroyed=true;
+    this.offs.forEach(f=>{try{f();}catch(e){}});
+    if(this.id){if(this.owned&&this.db)this.db.ref('rooms/'+this.code).remove().catch(()=>{});}
+    else this._leaveRoom();
+    this.conns.forEach(c=>c._closed());
+  }
 }
 const newCode=()=>Array.from({length:5},()=>CODE_CH[Math.floor(Math.random()*CODE_CH.length)]).join('');
 const cleanName=s=>String(s==null?'':s).replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,8);
@@ -26,17 +150,19 @@ const ROUNDS={1:'1局',4:'東風戦',8:'半荘戦'};
 function openPeer(id){
   return new Promise((ok,ng)=>{
     let done=false;
-    const p=id?new Peer(id,Object.assign({debug:0},PEER_SERVER)):new Peer(Object.assign({debug:0},PEER_SERVER));
+    const p=new FbPeer(id);
     const to=setTimeout(()=>{if(done)return;done=true;try{p.destroy();}catch(e){}ng({type:'timeout'});},30000);
     p.on('open',()=>{if(done)return;done=true;clearTimeout(to);ok(p);});
     p.on('error',e=>{if(done)return;done=true;clearTimeout(to);try{p.destroy();}catch(_){}ng(e);});
-    p.on('disconnected',()=>{try{p.reconnect();}catch(e){}});
   });
 }
 function errText(e){
   const t=e&&e.type;
-  if(t==='script')return '通信用ライブラリを読み込めませんでした。インターネットにつながっているか確認してください。';
-  if(t==='timeout')return '仲介サーバーからの返事がありません（サーバーが混んでいるか、通信が遮断されています）。少し待ってからもう一度試してください。';
+  if(t==='script')return '通信用ライブラリ（Firebase）を読み込めませんでした。インターネットにつながっているか確認してください。';
+  if(t==='p2p')return '部屋に入れませんでした。ホストの画面（ロビー）が開いたままか確認してください。';
+  if(t==='auth')return 'Firebaseの「匿名ログイン」が有効になっていません。設定を確認してください。';
+  if(t==='perm')return 'Firebaseのルールで拒否されました。データベースのルール設定を確認してください。';
+  if(t==='timeout')return 'サーバーからの返事がありません。ネットワークを確認して、もう一度試してください。';
   if(t==='peer-unavailable')return 'この部屋コードの部屋が見つかりません。コードを確認してください。';
   if(t==='full')return e.why;
   if(t==='unavailable-id')return '部屋コードを作れませんでした。もう一度試してください。';
@@ -228,7 +354,7 @@ async function joinNet(code,name){
   return new Promise((ok,ng)=>{
     let joined=false,failed=false;
     const fail=e=>{if(joined||failed)return;failed=true;clearTimeout(to);try{peer.destroy();}catch(_){}ng(e);};
-    const to=setTimeout(()=>fail({type:'timeout'}),15000);
+    const to=setTimeout(()=>fail({type:'p2p'}),25000);
     const conn=peer.connect('hjmj-'+code,{serialization:'json',reliable:true});
     const m={role:'guest',peer,conn,code,seat:-1,names:[],hum:[],rounds:4,level:2,hints:true,playing:false,q:Promise.resolve()};
     peer.on('error',e=>{if(!joined)fail(e);});
