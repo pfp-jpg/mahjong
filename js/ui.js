@@ -309,7 +309,7 @@ function syncSide(){
   $('#cNo').onchange=e=>{cfg.nocall=e.target.checked;save();if(cfg.nocall&&pending&&pending.kind==='call'&&!pending.o.ron)pending.ok({type:'pass'});};
 }
 function mainMenu(){
-  $('#menuList').innerHTML=`<button class="item" data-m="tut">チュートリアル<small>まずはここから・約10分</small></button><button class="item" data-m="play">遊ぶ<small>CPUと対局</small></button><button class="item" data-m="set">設定<small>音・雀卓・表示</small></button>`;
+  $('#menuList').innerHTML=`<button class="item" data-m="tut">チュートリアル<small>まずはここから・約10分</small></button><button class="item" data-m="play">遊ぶ<small>CPUと対局</small></button><button class="item" data-m="set">設定<small>音・雀卓・表示</small></button><button class="item" data-m="calc">点数計算機<small>おまけ・翻と符から点数を出す</small></button>`;
   bindMenu();
 }
 function playMenu(){
@@ -320,7 +320,7 @@ function bindMenu(){
   $('#menuList').querySelectorAll('button').forEach(b=>b.onclick=()=>{
     Sound.init();Sound.play('click');
     const d=b.dataset;
-    if(d.m==='tut')startTutorial();else if(d.m==='play')playMenu();else if(d.m==='set')openSettings();else if(d.m==='back')mainMenu();
+    if(d.m==='tut')startTutorial();else if(d.m==='play')playMenu();else if(d.m==='set')openSettings();else if(d.m==='calc')openCalc();else if(d.m==='back')mainMenu();
     else if(d.m==='host')hostRoom();else if(d.m==='join')joinRoom();
     else if(d.r){cfg.rounds=+d.r;save();playMenu();}
     else if(d.l){cfg.level=+d.l;save();Sound.play('pon');startGame();}
@@ -329,14 +329,57 @@ function bindMenu(){
 function openMenu(){
   if($('#game').hidden)return;
   const dr=$('#drawer');dr.hidden=false;paused=!mp;
-  dr.innerHTML=`<div class="bar"><h2>${mp?'メニュー':'一時停止'}</h2><div id="menuList2" class="abs" style="left:56px;bottom:100px;width:380px;display:flex;flex-direction:column;gap:6px"><button class="item" data-x="resume">対局にもどる</button><button class="item" data-x="set">設定</button><button class="item" data-x="sheet">早見表</button>${mp?'':`<button class="item" data-x="again">${tut?'チュートリアルを最初から':'最初からやり直す'}</button>`}<button class="item" data-x="quit">${mp?(mp.role==='host'?'部屋をとじる':'対局をぬける'):'ゲームをやめる'}<small>タイトルへ</small></button></div></div>`;
+  dr.innerHTML=`<div class="bar"><h2>${mp?'メニュー':'一時停止'}</h2><div id="menuList2" class="abs" style="left:56px;bottom:100px;width:380px;display:flex;flex-direction:column;gap:6px"><button class="item" data-x="resume">対局にもどる</button><button class="item" data-x="set">設定</button><button class="item" data-x="calc">点数計算機<small>おまけ</small></button><button class="item" data-x="sheet">早見表</button>${mp?'':`<button class="item" data-x="again">${tut?'チュートリアルを最初から':'最初からやり直す'}</button>`}<button class="item" data-x="quit">${mp?(mp.role==='host'?'部屋をとじる':'対局をぬける'):'ゲームをやめる'}<small>タイトルへ</small></button></div></div>`;
   dr.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{
     Sound.play('click');const x=b.dataset.x;
-    if(x==='resume')closeMenu();else if(x==='set')openSettings();else if(x==='sheet')openSheet();else if(x==='again'){tut?startTutorial():startGame();}else toTitle();
+    if(x==='resume')closeMenu();else if(x==='set')openSettings();else if(x==='calc')openCalc();else if(x==='sheet')openSheet();else if(x==='again'){tut?startTutorial():startGame();}else toTitle();
   });
   dr.querySelector('button').focus();
 }
 function closeMenu(){$('#drawer').hidden=true;paused=false;}
+function openCalc(){
+  document.querySelectorAll('.over.sub').forEach(e=>e.remove());
+  const HAN=[...Array(12)].map((_,i)=>[String(i+1),(i+1)+'翻']).concat([['13','13翻以上（数え役満）'],['y1','役満'],['y2','ダブル役満'],['y3','トリプル役満']]);
+  const FU=[20,25,30,40,50,60,70,80,90,100,110];
+  const st=Object.assign({dealer:false,tsumo:false,han:'3',fu:30,honba:0},cfg.calc||{});
+  const d=overlay(`<h2>点数計算機<small style="font-size:13px;color:var(--gold);margin-left:10px">おまけ</small></h2>
+  <div class="set"><span>あなたは</span><span><button class="btn" data-k="dealer" data-v="0">子</button> <button class="btn" data-k="dealer" data-v="1">親（東家）</button></span>
+  <span>和了り方</span><span><button class="btn" data-k="tsumo" data-v="0">ロン</button> <button class="btn" data-k="tsumo" data-v="1">ツモ</button></span>
+  <label for="c-han">翻（役とドラの合計）</label><select id="c-han" class="btn" style="width:230px;background:#140d2e">${HAN.map(h=>`<option value="${h[0]}">${h[1]}</option>`).join('')}</select>
+  <label for="c-fu">符</label><select id="c-fu" class="btn" style="width:160px;background:#140d2e">${FU.map(f=>`<option value="${f}">${f}符</option>`).join('')}</select>
+  <label for="c-honba">本場</label><select id="c-honba" class="btn" style="width:160px;background:#140d2e">${[...Array(10)].map((_,i)=>`<option value="${i}">${i}本場</option>`).join('')}</select></div>
+  <div id="c-out" style="margin-top:14px;padding:12px 14px;border:1px solid var(--gold);border-radius:8px;line-height:1.8"></div>
+  <h4>しくみ</h4><p style="font-size:13px;line-height:1.7;margin:4px 0">① 基本点 ＝ 符 × 2<sup>(翻＋2)</sup>　② 子は基本点×4、親は×6をロンで受け取る（100点単位に切り上げ）　③ ツモは全員で分けて払う（親はオール、子は親が2倍・子が1倍）　④ 基本点が2000以上、または5翻以上は<b>満貫</b>（基本点2000）。6〜7翻＝跳満(3000)、8〜10翻＝倍満(4000)、11〜12翻＝三倍満(6000)、13翻以上＝役満(8000)　⑤ 1本場ごとに、ロンは＋300点、ツモは1人あたり＋100点</p>
+  <div class="row-btns"><button class="btn gold" id="c-close">閉じる</button></div>`,'sub');
+  const q=s=>d.querySelector(s);
+  const calc=()=>{
+    const ym=String(st.han).startsWith('y')?+String(st.han)[1]:0,han=ym?0:+st.han,fu=+st.fu;
+    const [base,name]=basePoints(han,fu,ym),p=payments(base,st.dealer,st.tsumo),n=+st.honba;
+    const limit=ym||han>=5;q('#c-fu').disabled=!!limit;
+    let t='';
+    if(limit)t+=`基本点 ${base}（${name||'満貫'}）`;
+    else{const raw=fu*Math.pow(2,han+2);t+=`基本点 ＝ ${fu} × 2<sup>${han+2}</sup> ＝ ${raw}${name?`　→ <b>${name}</b>（基本点${base}）`:''}`;}
+    t+='<br>';
+    if(!st.tsumo){const r=p.ron+300*n;t+=`<span style="font-size:22px;color:var(--gold)">${r.toLocaleString()}点</span>（ロン${n?`・${n}本場込み`:''}）`;}
+    else if(st.dealer){const e=p.each+100*n;t+=`<span style="font-size:22px;color:var(--gold)">${e.toLocaleString()}点オール</span>（合計 ${(e*3).toLocaleString()}点）`;}
+    else{const a=p.dealerPays+100*n,b=p.each+100*n;t+=`<span style="font-size:22px;color:var(--gold)">${b.toLocaleString()} ・ ${a.toLocaleString()}点</span>（子が ${b.toLocaleString()}点ずつ、親が ${a.toLocaleString()}点／合計 ${(a+b*2).toLocaleString()}点）`;}
+    if(!limit){
+      if(han===1&&(fu===20||fu===25))t+='<br><span style="font-size:12px;color:#f0a;">※1翻の20符・25符は実際には出ません</span>';
+      else if(fu===20&&!st.tsumo)t+='<br><span style="font-size:12px;color:#f0a;">※20符はツモ和了り（平和）のときだけです</span>';
+      else if(fu===25&&han<2)t+='<br><span style="font-size:12px;color:#f0a;">※25符は七対子（2翻以上）のときだけです</span>';
+    }
+    q('#c-out').innerHTML=t;
+    d.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('on',(b.dataset.v==='1')===!!st[b.dataset.k]));
+    cfg.calc={dealer:st.dealer,tsumo:st.tsumo,han:st.han,fu:st.fu,honba:st.honba};save();
+  };
+  q('#c-han').value=st.han;q('#c-fu').value=st.fu;q('#c-honba').value=st.honba;
+  d.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{st[b.dataset.k]=b.dataset.v==='1';Sound.play('click');calc();});
+  q('#c-han').onchange=e=>{st.han=e.target.value;calc();};
+  q('#c-fu').onchange=e=>{st.fu=+e.target.value;calc();};
+  q('#c-honba').onchange=e=>{st.honba=+e.target.value;calc();};
+  q('#c-close').onclick=()=>{Sound.play('click');d.remove();};
+  calc();
+}
 function openSettings(){
   document.querySelectorAll('.over.sub').forEach(e=>e.remove());
   const range=(k,l)=>`<label for="s-${k}">${l}</label><input id="s-${k}" type="range" min="0" max="1" step=".05" value="${cfg[k]}">`;
