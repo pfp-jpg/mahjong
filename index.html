@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>はじめて麻雀｜覚えて遊べる無料ブラウザ麻雀</title>
-<meta name="description" content="麻雀を知らなくても大丈夫。チュートリアルでルールを覚えて、3段階の強さのCPUと対戦できる無料のブラウザゲームです。">
+<title>はじめて麻雀 / My First Mahjong｜覚えて遊べる無料ブラウザ麻雀</title>
+<meta name="description" content="麻雀を一から学べる初心者向けブラウザ麻雀 / A beginner-friendly browser Riichi mahjong with tutorial, CPU opponents and online play.">
 <meta name="theme-color" content="#21134d">
 <link rel="canonical" href="https://pfp-jpg.github.io/mahjong/">
 
@@ -16,15 +16,18 @@
 
 <!-- SNSで共有したときの表示 -->
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="はじめて麻雀">
-<meta property="og:title" content="はじめて麻雀">
-<meta property="og:description" content="麻雀を知らなくても大丈夫。チュートリアルでルールを覚えて、3段階の強さのCPUと対戦できる無料のブラウザゲームです。">
+<meta property="og:site_name" content="はじめて麻雀 / My First Mahjong">
+<meta property="og:title" content="はじめて麻雀 / My First Mahjong">
+<meta property="og:description" content="麻雀を一から学べる初心者向けブラウザ麻雀 / A beginner-friendly browser Riichi mahjong with tutorial, CPU opponents and online play.">
 <meta property="og:url" content="https://pfp-jpg.github.io/mahjong/">
 <meta property="og:image" content="https://pfp-jpg.github.io/mahjong/images/ogp.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="ja_JP">
+<meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="はじめて麻雀 / My First Mahjong">
+<meta name="twitter:description" content="麻雀を一から学べる初心者向けブラウザ麻雀 / A beginner-friendly browser Riichi mahjong with tutorial, CPU opponents and online play.">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,28 +36,29 @@
 <style>[hidden]{display:none!important}</style>
 </head>
 <body>
-<noscript>このゲームを遊ぶにはJavaScriptを有効にしてください。</noscript>
+<noscript>このゲームを遊ぶにはJavaScriptを有効にしてください。 / Please enable JavaScript to play this game.</noscript>
 <div id="wrap">
 <div id="stage" class="guide">
   <section id="title" class="screen">
     <div class="deco"></div><div class="shade"></div>
-    <h1>はじめて麻雀</h1><div class="sub">覚えて、打って、強くなる</div>
+    <h1 data-en="My First Mahjong">はじめて麻雀</h1><div class="sub" data-en="Learn it. Play it. Get good.">覚えて、打って、強くなる</div>
     <nav id="menuList"></nav>
-    <div id="credit">クリックすると音が出ます</div>
+    <div id="credit" data-en="Click to enable sound">クリックすると音が出ます</div>
   </section>
   <section id="game" class="screen" hidden>
     <div class="felt" id="table"><div class="tex"></div></div>
     <div id="field"></div>
     <div id="info" class="panel"></div><div id="coach" class="panel"></div>
-    <button id="menuBtn" class="btn">☰ メニュー (Esc)</button>
+    <button id="menuBtn" class="btn" data-en="☰ Menu (Esc)">☰ メニュー (Esc)</button>
     <div id="side" class="panel"></div><div id="log" class="panel"></div>
   </section>
-  <button id="sheetBtn" class="btn" hidden aria-label="役の早見表"></button>
+  <button id="sheetBtn" class="btn" hidden aria-label="役の早見表" data-en-aria="Yaku reference sheet"></button>
   <div id="drawer" hidden></div>
   <canvas id="fx" width="1280" height="720"></canvas>
 </div>
-<div id="rotate">スマホは横向きにすると大きく遊べます</div>
+<div id="rotate" data-en="Rotate your phone to landscape for a bigger view">スマホは横向きにすると大きく遊べます</div>
 </div>
+<script src="js/i18n.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/ui.js"></script>
