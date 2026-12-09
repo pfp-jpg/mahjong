@@ -11,9 +11,18 @@ function decorate(){
   h+='<div class="abs" style="left:262px;top:262px;width:152px;height:152px;border-radius:14px;background:#0d0819;box-shadow:0 0 0 2px #4c3a80;display:flex;align-items:center;justify-content:center;font:800 40px var(--serif);color:var(--gold)">東</div>';
   deco.innerHTML=h;
 }
+/* English: swap static text marked data-en / data-en-html / data-en-aria / data-en-title (Japanese stays as the default markup) */
+function applyLang(){
+  if(LANG!=='en')return;
+  document.title='My First Mahjong | Learn Riichi mahjong, free in your browser';
+  document.querySelectorAll('[data-en]').forEach(e=>{e.textContent=e.dataset.en;});
+  document.querySelectorAll('[data-en-html]').forEach(e=>{e.innerHTML=e.dataset.enHtml;});
+  document.querySelectorAll('[data-en-aria]').forEach(e=>e.setAttribute('aria-label',e.dataset.enAria));
+  document.querySelectorAll('[data-en-title]').forEach(e=>e.setAttribute('title',e.dataset.enTitle));
+}
 (async()=>{
-  decorate();
-  $('#sheetBtn').innerHTML=`${tile(33)}<span>役の<br>早見表</span>`;
+  applyLang();decorate();
+  $('#sheetBtn').innerHTML=`${tile(33)}<span>${tr('役の<br>早見表','Yaku<br>Sheet')}</span>`;
   $('#sheetBtn').onclick=()=>{Sound.init();Sound.play('click');openSheet();};
   $('#menuBtn').onclick=()=>{Sound.play('click');openMenu();};
   fit();applyCfg();mainMenu();Sound.music('title');
