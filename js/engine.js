@@ -1,5 +1,11 @@
 'use strict';
-const NAMES=(()=>{const n=[];for(const s of ['萬','筒','索'])for(let i=1;i<=9;i++)n.push(i+s);return n.concat(['東','南','西','北','白','發','中']);})();
+const _tr=typeof tr==='function'?tr:(ja,en)=>ja;
+const NAMES_JA=(()=>{const n=[];for(const s of ['萬','筒','索'])for(let i=1;i<=9;i++)n.push(i+s);return n.concat(['東','南','西','北','白','發','中']);})();
+const NAMES=(()=>{const n=[];for(const s of [_tr('萬','Characters'),_tr('筒','Circles'),_tr('索','Bamboo')])for(let i=1;i<=9;i++)n.push(_tr(i+s,i+' '+s));return n.concat([_tr('東','East'),_tr('南','South'),_tr('西','West'),_tr('北','North'),_tr('白','White Dragon'),_tr('發','Green Dragon'),_tr('中','Red Dragon')]);})();
+/* yn(ja,en): yaku name for display; yakuKey(displayed) returns the stable Japanese key (e.g. for lookups/prefix checks) */
+const _YK={};
+function yn(ja,en){const d=_tr(ja,en);_YK[d]=ja;return d;}
+const yakuKey=n=>_YK[n]||n;
 const isHonor=t=>t>=27, isTerm=t=>t<27&&(t%9===0||t%9===8), isYao=t=>isHonor(t)||isTerm(t);
 const countsOf=a=>{const c=new Array(34).fill(0);for(const t of a)c[t]++;return c;};
 const doraFrom=i=>i<27?Math.floor(i/9)*9+(i%9+1)%9:i<31?27+(i-27+1)%4:31+(i-31+1)%3;
@@ -67,13 +73,13 @@ function decompose(c){
   return out;
 }
 function basePoints(han,fu,ym){
-  if(ym)return [8000*ym,ym>1?ym+'倍役満':'役満'];
-  if(han>=13)return [8000,'数え役満'];
-  if(han>=11)return [6000,'三倍満'];
-  if(han>=8)return [4000,'倍満'];
-  if(han>=6)return [3000,'跳満'];
+  if(ym)return [8000*ym,ym>1?_tr(ym+'倍役満',ym===2?'Double Yakuman':ym===3?'Triple Yakuman':ym+'x Yakuman'):_tr('役満','Yakuman')];
+  if(han>=13)return [8000,_tr('数え役満','Kazoe Yakuman')];
+  if(han>=11)return [6000,_tr('三倍満','Sanbaiman')];
+  if(han>=8)return [4000,_tr('倍満','Baiman')];
+  if(han>=6)return [3000,_tr('跳満','Haneman')];
   const b=fu*Math.pow(2,han+2);
-  if(han>=5||b>=2000)return [2000,'満貫'];
+  if(han>=5||b>=2000)return [2000,_tr('満貫','Mangan')];
   return [b,''];
 }
 const up100=x=>Math.ceil(x/100)*100;
@@ -89,27 +95,27 @@ function evaluate(hand,melds,win,x){
   const all=hand.concat(...melds.map(m=>m.tiles));
   const results=[];
   const common=[],ym=[];
-  if(x.tenhou)ym.push(['天和',1]);
-  if(x.chiihou)ym.push(['地和',1]);
-  if(x.double)common.push(['ダブル立直',2]);else if(x.riichi)common.push(['立直',1]);
-  if(x.ippatsu)common.push(['一発',1]);
-  if(x.tsumo&&menzen)common.push(['門前清自摸和',1]);
-  if(x.haitei)common.push(['海底摸月',1]);
-  if(x.houtei)common.push(['河底撈魚',1]);
-  if(x.rinshan)common.push(['嶺上開花',1]);
-  if(x.chankan)common.push(['槍槓',1]);
-  if(all.every(t=>!isYao(t)))common.push(['断幺九',1]);
+  if(x.tenhou)ym.push([yn('天和','Tenhou (Heavenly Hand)'),1]);
+  if(x.chiihou)ym.push([yn('地和','Chiihou (Earthly Hand)'),1]);
+  if(x.double)common.push([yn('ダブル立直','Double Riichi'),2]);else if(x.riichi)common.push([yn('立直','Riichi'),1]);
+  if(x.ippatsu)common.push([yn('一発','Ippatsu'),1]);
+  if(x.tsumo&&menzen)common.push([yn('門前清自摸和','Menzen Tsumo (Self-Draw)'),1]);
+  if(x.haitei)common.push([yn('海底摸月','Haitei (Last-Tile Draw)'),1]);
+  if(x.houtei)common.push([yn('河底撈魚','Houtei (Last-Discard Win)'),1]);
+  if(x.rinshan)common.push([yn('嶺上開花','Rinshan Kaihou (Dead-Wall Win)'),1]);
+  if(x.chankan)common.push([yn('槍槓','Chankan (Robbing a Kan)'),1]);
+  if(all.every(t=>!isYao(t)))common.push([yn('断幺九','Tanyao (All Simples)'),1]);
   const suits=new Set(all.filter(t=>t<27).map(t=>Math.floor(t/9))),hasH=all.some(isHonor);
-  if(suits.size===1&&hasH)common.push(['混一色',menzen?3:2]);
-  if(suits.size===1&&!hasH)common.push(['清一色',menzen?6:5]);
-  if(all.every(isHonor))ym.push(['字一色',1]);
-  if(all.every(isTerm))ym.push(['清老頭',1]);
-  if(all.every(t=>[19,20,21,23,25,32].includes(t)))ym.push(['緑一色',1]);
+  if(suits.size===1&&hasH)common.push([yn('混一色','Honitsu (Half Flush)'),menzen?3:2]);
+  if(suits.size===1&&!hasH)common.push([yn('清一色','Chinitsu (Full Flush)'),menzen?6:5]);
+  if(all.every(isHonor))ym.push([yn('字一色','Tsuuiisou (All Honors)'),1]);
+  if(all.every(isTerm))ym.push([yn('清老頭','Chinroutou (All Terminals)'),1]);
+  if(all.every(t=>[19,20,21,23,25,32].includes(t)))ym.push([yn('緑一色','Ryuuiisou (All Green)'),1]);
   const allYao=all.every(isYao);
 
-  if(!melds.length&&shKokushi(c)===-1)results.push({yaku:[],ym:[...ym,['国士無双',1]],fu:30});
+  if(!melds.length&&shKokushi(c)===-1)results.push({yaku:[],ym:[...ym,[yn('国士無双','Kokushi Musou (Thirteen Orphans)'),1]],fu:30});
   if(!melds.length&&shChiitoi(c)===-1){
-    const y=[...common,['七対子',2]];if(allYao&&!all.every(isHonor)&&!all.every(isTerm))y.push(['混老頭',2]);
+    const y=[...common,[yn('七対子','Chiitoitsu (Seven Pairs)'),2]];if(allYao&&!all.every(isHonor)&&!all.every(isTerm))y.push([yn('混老頭','Honroutou (All Terminals and Honors)'),2]);
     results.push({yaku:y,ym:ym.slice(),fu:25});
   }
   for(const d of decompose(c)){
@@ -132,36 +138,36 @@ function evaluate(hand,melds,win,x){
       const y=common.slice(),yy=ym.slice();
       const yakuPair=(d.pair>=31?2:0)+(d.pair===x.seatWind?2:0)+(d.pair===x.roundWind?2:0);
       const pinfu=menzen&&seqs.length===4&&!yakuPair&&pl.w==='ryanmen';
-      if(pinfu)y.push(['平和',1]);
+      if(pinfu)y.push([yn('平和','Pinfu'),1]);
       if(menzen){
         const m={};seqs.forEach(s=>m[s]=(m[s]||0)+1);
         const dbl=Object.values(m).reduce((a,v)=>a+Math.floor(v/2),0);
-        if(dbl===2)y.push(['二盃口',3]);else if(dbl===1)y.push(['一盃口',1]);
+        if(dbl===2)y.push([yn('二盃口','Ryanpeikou (Twice Pure Double Sequence)'),3]);else if(dbl===1)y.push([yn('一盃口','Iipeikou (Pure Double Sequence)'),1]);
       }
       for(const t of tt){
-        if(t===31)y.push(['役牌 白',1]);if(t===32)y.push(['役牌 發',1]);if(t===33)y.push(['役牌 中',1]);
-        if(t===x.seatWind)y.push(['自風 '+NAMES[t],1]);if(t===x.roundWind)y.push(['場風 '+NAMES[t],1]);
+        if(t===31)y.push([yn('役牌 白','Yakuhai (White Dragon)'),1]);if(t===32)y.push([yn('役牌 發','Yakuhai (Green Dragon)'),1]);if(t===33)y.push([yn('役牌 中','Yakuhai (Red Dragon)'),1]);
+        if(t===x.seatWind)y.push([yn('自風 '+NAMES_JA[t],'Yakuhai (Seat Wind: '+NAMES[t]+')'),1]);if(t===x.roundWind)y.push([yn('場風 '+NAMES_JA[t],'Yakuhai (Round Wind: '+NAMES[t]+')'),1]);
       }
-      for(let n=0;n<7;n++)if([0,9,18].every(s=>seqs.includes(s+n))){y.push(['三色同順',menzen?2:1]);break;}
-      for(let s=0;s<27;s+=9)if([0,3,6].every(n=>seqs.includes(s+n)))y.push(['一気通貫',menzen?2:1]);
-      for(let n=0;n<9;n++)if([0,9,18].every(s=>tt.includes(s+n)))y.push(['三色同刻',2]);
+      for(let n=0;n<7;n++)if([0,9,18].every(s=>seqs.includes(s+n))){y.push([yn('三色同順','Sanshoku Doujun (Mixed Triple Sequence)'),menzen?2:1]);break;}
+      for(let s=0;s<27;s+=9)if([0,3,6].every(n=>seqs.includes(s+n)))y.push([yn('一気通貫','Ittsuu (Pure Straight)'),menzen?2:1]);
+      for(let n=0;n<9;n++)if([0,9,18].every(s=>tt.includes(s+n)))y.push([yn('三色同刻','Sanshoku Doukou (Mixed Triple Triplets)'),2]);
       const everyYao=isYao(d.pair)&&gs.every(g=>g.k==='tri'?isYao(g.t):(g.t%9===0||g.t%9===6));
       if(everyYao&&seqs.length){
-        if(hasH)y.push(['混全帯幺九',menzen?2:1]);else y.push(['純全帯幺九',menzen?3:2]);
+        if(hasH)y.push([yn('混全帯幺九','Chanta (Half Outside Hand)'),menzen?2:1]);else y.push([yn('純全帯幺九','Junchan (Fully Outside Hand)'),menzen?3:2]);
       }
-      if(allYao&&!seqs.length&&hasH&&!all.every(isHonor))y.push(['混老頭',2]);
-      if(tris.length===4)y.push(['対々和',2]);
+      if(allYao&&!seqs.length&&hasH&&!all.every(isHonor))y.push([yn('混老頭','Honroutou (All Terminals and Honors)'),2]);
+      if(tris.length===4)y.push([yn('対々和','Toitoi (All Triplets)'),2]);
       const anko=tris.filter(g=>!g.open).length;
-      if(anko===4)yy.push(['四暗刻',1]);else if(anko===3)y.push(['三暗刻',2]);
+      if(anko===4)yy.push([yn('四暗刻','Suuankou (Four Concealed Triplets)'),1]);else if(anko===3)y.push([yn('三暗刻','Sanankou (Three Concealed Triplets)'),2]);
       const kans=tris.filter(g=>g.kan).length;
-      if(kans===4)yy.push(['四槓子',1]);else if(kans===3)y.push(['三槓子',2]);
+      if(kans===4)yy.push([yn('四槓子','Suukantsu (Four Kans)'),1]);else if(kans===3)y.push([yn('三槓子','Sankantsu (Three Kans)'),2]);
       const drg=tt.filter(t=>t>=31).length;
-      if(drg===3)yy.push(['大三元',1]);else if(drg===2&&d.pair>=31)y.push(['小三元',2]);
+      if(drg===3)yy.push([yn('大三元','Daisangen (Big Three Dragons)'),1]);else if(drg===2&&d.pair>=31)y.push([yn('小三元','Shousangen (Little Three Dragons)'),2]);
       const wnd=tt.filter(t=>t>=27&&t<31).length;
-      if(wnd===4)yy.push(['大四喜',1]);else if(wnd===3&&d.pair>=27&&d.pair<31)yy.push(['小四喜',1]);
+      if(wnd===4)yy.push([yn('大四喜','Daisuushii (Big Four Winds)'),1]);else if(wnd===3&&d.pair>=27&&d.pair<31)yy.push([yn('小四喜','Shousuushii (Little Four Winds)'),1]);
       if(!melds.length&&suits.size===1&&!hasH){
         const b=Math.floor(hand[0]/9)*9,k=c.slice(b,b+9);
-        if(k[0]>=3&&k[8]>=3&&k.every(v=>v>=1))yy.push(['九蓮宝燈',1]);
+        if(k[0]>=3&&k[8]>=3&&k.every(v=>v>=1))yy.push([yn('九蓮宝燈','Chuuren Poutou (Nine Gates)'),1]);
       }
       let fu=20;
       if(pinfu)fu=x.tsumo?20:30;
@@ -184,8 +190,8 @@ function evaluate(hand,melds,win,x){
     let han=isYm?0:yaku.reduce((a,v)=>a+v[1],0);
     if(!isYm){
       const cnt=inds=>inds.reduce((a,i)=>a+all.filter(t=>t===doraFrom(i)).length,0);
-      const d=cnt(x.dora||[]);if(d){yaku.push(['ドラ',d]);han+=d;}
-      if(x.riichi||x.double){const u=cnt(x.ura||[]);if(u){yaku.push(['裏ドラ',u]);han+=u;}}
+      const d=cnt(x.dora||[]);if(d){yaku.push([yn('ドラ','Dora'),d]);han+=d;}
+      if(x.riichi||x.double){const u=cnt(x.ura||[]);if(u){yaku.push([yn('裏ドラ','Ura-dora'),u]);han+=u;}}
     }
     const nym=isYm?r.ym.reduce((a,v)=>a+v[1],0):0;
     const [base,limit]=basePoints(han,r.fu,nym);
@@ -207,7 +213,7 @@ class Game{
   get dealer(){return this.kyoku%4;}
   get roundWind(){return 27+Math.floor(this.kyoku/4);}
   seatWind(s){return 27+(s-this.dealer+4)%4;}
-  roundName(){return ['東','南'][Math.floor(this.kyoku/4)]+(this.kyoku%4+1)+'局';}
+  roundName(){return _tr(['東','南'][Math.floor(this.kyoku/4)]+(this.kyoku%4+1)+'局',['East','South'][Math.floor(this.kyoku/4)]+' '+(this.kyoku%4+1));}
   check(){if(this.dead)throw new Abort();}
   async ev(n,d){this.check();await this.io.event(n,d||{},this);this.check();}
   deal(){
