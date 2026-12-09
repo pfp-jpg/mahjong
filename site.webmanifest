@@ -1,7 +1,7 @@
 {
-  "name": "はじめて麻雀",
+  "name": "はじめて麻雀 / My First Mahjong",
   "short_name": "はじめて麻雀",
-  "description": "麻雀を知らなくても大丈夫。チュートリアルでルールを覚えて、3段階の強さのCPUと対戦できる無料のブラウザゲームです。",
+  "description": "麻雀を一から学べる初心者向けブラウザ麻雀 / A beginner-friendly browser Riichi mahjong with tutorial, CPU opponents and online play.",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",
