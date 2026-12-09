@@ -145,7 +145,7 @@ const newCode=()=>Array.from({length:5},()=>CODE_CH[Math.floor(Math.random()*COD
 const cleanName=s=>String(s==null?'':s).replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,8);
 const rot=(a,v)=>[0,1,2,3].map(i=>a[(i+v)%4]);   /* real-seat array -> view of seat v */
 const vs=(s,v)=>(s-v+4)%4;                        /* real seat -> view seat */
-const ROUNDS={1:'1局',4:'東風戦',8:'半荘戦'};
+const ROUNDS={1:tr('1局','Single round'),4:tr('東風戦','East-only'),8:tr('半荘戦','East-South')};
 
 function openPeer(id){
   return new Promise((ok,ng)=>{
@@ -158,20 +158,20 @@ function openPeer(id){
 }
 function errText(e){
   const t=e&&e.type;
-  if(t==='script')return '通信用ライブラリ（Firebase）を読み込めませんでした。インターネットにつながっているか確認してください。';
-  if(t==='p2p')return '部屋に入れませんでした。ホストの画面（ロビー）が開いたままか確認してください。';
-  if(t==='auth')return 'Firebaseの「匿名ログイン」が有効になっていません。設定を確認してください。';
-  if(t==='perm')return 'Firebaseのルールで拒否されました。データベースのルール設定を確認してください。';
-  if(t==='timeout')return 'サーバーからの返事がありません。ネットワークを確認して、もう一度試してください。';
-  if(t==='peer-unavailable')return 'この部屋コードの部屋が見つかりません。コードを確認してください。';
+  if(t==='script')return tr('通信用ライブラリ（Firebase）を読み込めませんでした。インターネットにつながっているか確認してください。','Could not load the networking library (Firebase). Please check your internet connection.');
+  if(t==='p2p')return tr('部屋に入れませんでした。ホストの画面（ロビー）が開いたままか確認してください。','Could not join the room. Make sure the host still has the lobby open.');
+  if(t==='auth')return tr('Firebaseの「匿名ログイン」が有効になっていません。設定を確認してください。','Firebase Anonymous sign-in is not enabled. Please check the settings.');
+  if(t==='perm')return tr('Firebaseのルールで拒否されました。データベースのルール設定を確認してください。','Denied by the Firebase rules. Please check the database rules.');
+  if(t==='timeout')return tr('サーバーからの返事がありません。ネットワークを確認して、もう一度試してください。','No response from the server. Check your network and try again.');
+  if(t==='peer-unavailable')return tr('この部屋コードの部屋が見つかりません。コードを確認してください。','No room found for this code. Please check the code.');
   if(t==='full')return e.why;
-  if(t==='unavailable-id')return '部屋コードを作れませんでした。もう一度試してください。';
-  return '接続できませんでした。（'+(t||(e&&e.message)||'不明')+'）';
+  if(t==='unavailable-id')return tr('部屋コードを作れませんでした。もう一度試してください。','Could not create a room code. Please try again.');
+  return tr('接続できませんでした。（'+(t||(e&&e.message)||'不明')+'）','Could not connect. ('+(t||(e&&e.message)||'unknown')+')');
 }
 
 /* ---------- dialogs ---------- */
 function formDialog(title,body,okLabel,onOk){
-  const d=overlay(`<h2>${title}</h2>${body}<p class="msg" id="mp-msg"></p><div class="row-btns"><button class="btn" data-c="0">やめる</button><button class="btn gold" data-c="1">${okLabel}</button></div>`,'form');
+  const d=overlay(`<h2>${title}</h2>${body}<p class="msg" id="mp-msg"></p><div class="row-btns"><button class="btn" data-c="0">${tr('やめる','Cancel')}</button><button class="btn gold" data-c="1">${okLabel}</button></div>`,'form');
   const msg=t=>{d.querySelector('#mp-msg').textContent=t;};
   const ok=d.querySelector('[data-c="1"]');
   d.querySelector('[data-c="0"]').onclick=()=>{Sound.play('click');d.remove();};
@@ -187,19 +187,19 @@ function formDialog(title,body,okLabel,onOk){
 }
 function hostRoom(){
   Sound.init();
-  const d=formDialog('部屋をつくる',`<div class="set"><label for="mp-name">なまえ</label><input id="mp-name" class="txt" maxlength="8" value="${esc(cfg.name||'')}" placeholder="ホスト"></div><p style="color:var(--mute);font-size:13px">部屋コードができます。友だちに伝えて、入ってもらいましょう。<br>あなたのブラウザが対局を進めるので、対局中はこのページを閉じないでください。</p>`,'作成',async(d,msg)=>{
-    const name=cleanName(d.querySelector('#mp-name').value)||'ホスト';cfg.name=name;save();
-    msg('接続中…');await createRoom(name);renderLobby();return true;
+  const d=formDialog(tr('部屋をつくる','Create a room'),tr(`<div class="set"><label for="mp-name">なまえ</label><input id="mp-name" class="txt" maxlength="8" value="${esc(cfg.name||'')}" placeholder="ホスト"></div><p style="color:var(--mute);font-size:13px">部屋コードができます。友だちに伝えて、入ってもらいましょう。<br>あなたのブラウザが対局を進めるので、対局中はこのページを閉じないでください。</p>`,`<div class="set"><label for="mp-name">Name</label><input id="mp-name" class="txt" maxlength="8" value="${esc(cfg.name||'')}" placeholder="Host"></div><p style="color:var(--mute);font-size:13px">You'll get a room code. Share it with your friends so they can join.<br>Your browser runs the game, so keep this page open while playing.</p>`),tr('作成','Create'),async(d,msg)=>{
+    const name=cleanName(d.querySelector('#mp-name').value)||tr('ホスト','Host');cfg.name=name;save();
+    msg(tr('接続中…','Connecting…'));await createRoom(name);renderLobby();return true;
   });
   d.querySelector('#mp-name').focus();
 }
 function joinRoom(pre){
   Sound.init();
-  const d=formDialog('部屋に入る',`<div class="set"><label for="mp-name">なまえ</label><input id="mp-name" class="txt" maxlength="8" value="${esc(cfg.name||'')}" placeholder="プレイヤー"><label for="mp-code">部屋コード</label><input id="mp-code" class="txt" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(pre||'')}" style="letter-spacing:.2em;font-weight:700"></div>`,'参加',async(d,msg)=>{
+  const d=formDialog(tr('部屋に入る','Join a room'),`<div class="set"><label for="mp-name">${tr('なまえ','Name')}</label><input id="mp-name" class="txt" maxlength="8" value="${esc(cfg.name||'')}" placeholder="${tr('プレイヤー','Player')}"><label for="mp-code">${tr('部屋コード','Room code')}</label><input id="mp-code" class="txt" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(pre||'')}" style="letter-spacing:.2em;font-weight:700"></div>`,tr('参加','Join'),async(d,msg)=>{
     const code=d.querySelector('#mp-code').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
-    if(code.length!==5){msg('部屋コードは5文字です。');return false;}
-    const name=cleanName(d.querySelector('#mp-name').value)||'プレイヤー';cfg.name=name;save();
-    msg('接続中…');await joinNet(code,name);return true;
+    if(code.length!==5){msg(tr('部屋コードは5文字です。','The room code is 5 characters.'));return false;}
+    const name=cleanName(d.querySelector('#mp-name').value)||tr('プレイヤー','Player');cfg.name=name;save();
+    msg(tr('接続中…','Connecting…'));await joinNet(code,name);return true;
   });
   d.querySelector(pre?'#mp-name':'#mp-code').focus();
 }
@@ -231,10 +231,10 @@ function hostMsg(m,conn,msg){
     if(conn._seat!=null)return;
     const free=[1,2,3].find(i=>!m.seats[i]);
     if(msg.v!==PROTO||m.playing||free==null){
-      conn.send({t:'full',why:msg.v!==PROTO?'ゲームのバージョンが違います。ページを再読み込みしてください。':m.playing?'この部屋は対局中です。':'この部屋は満員です。'});
+      conn.send({t:'full',w:msg.v!==PROTO?'ver':m.playing?'playing':'full',why:msg.v!==PROTO?'ゲームのバージョンが違います。ページを再読み込みしてください。':m.playing?'この部屋は対局中です。':'この部屋は満員です。'});
       setTimeout(()=>{try{conn.close();}catch(e){}},400);return;
     }
-    conn._seat=free;m.seats[free]={name:cleanName(msg.name)||'プレイヤー'+(free+1),conn};
+    conn._seat=free;m.seats[free]={name:cleanName(msg.name)||tr('プレイヤー','Player')+(free+1),conn};
     Sound.play('coin');sendLobby();renderLobby();
   }else if(conn._seat!=null&&m.seats[conn._seat]&&m.seats[conn._seat].conn===conn){
     const s=conn._seat;
@@ -252,7 +252,7 @@ function hostGone(m,conn){
     setWho(m.names());
     const p=m.pend[s];
     if(p){const a=p.kind==='turn'?AI.turn(G,s,p.o,level):AI.call(G,s,p.o,level);p.resolve(cleanAct(p.kind,a,p.o));}
-    log(`<b>${esc(name)}</b> がぬけました（CPUが交代）`);render();
+    log(tr(`<b>${esc(name)}</b> がぬけました（CPUが交代）`,`<b>${esc(name)}</b> left (a CPU took over)`));render();
   }else{sendLobby();renderLobby();}
   try{conn.close();}catch(e){}
 }
@@ -343,7 +343,7 @@ class Mirror{
   get dealer(){return this._dealer;}
   get roundWind(){return 27+Math.floor(this.kyoku/4);}
   seatWind(s){return 27+(s-this._dealer+4)%4;}
-  roundName(){return ['東','南'][Math.floor(this.kyoku/4)]+(this.kyoku%4+1)+'局';}
+  roundName(){return tr(['東','南'][Math.floor(this.kyoku/4)]+(this.kyoku%4+1)+'局',['East ','South '][Math.floor(this.kyoku/4)]+(this.kyoku%4+1));}
 }
 Mirror.prototype.waits=Game.prototype.waits;
 Mirror.prototype.furiten=Game.prototype.furiten;
@@ -362,14 +362,14 @@ async function joinNet(code,name){
     conn.on('data',msg=>{
       if(!msg||typeof msg!=='object')return;
       if(!joined){
-        if(msg.t==='full'){fail({type:'full',why:String(msg.why||'入れませんでした。')});return;}
+        if(msg.t==='full'){fail({type:'full',why:msg.w==='ver'?tr('ゲームのバージョンが違います。ページを再読み込みしてください。','Game version mismatch. Please reload the page.'):msg.w==='playing'?tr('この部屋は対局中です。','This room is already in a game.'):msg.w==='full'?tr('この部屋は満員です。','This room is full.'):String(msg.why||tr('入れませんでした。','Could not join.'))});return;}
         if(msg.t!=='lobby'||failed)return;
         joined=true;clearTimeout(to);mp=m;ok();
       }
       if(mp===m)guestMsg(m,msg);
     });
-    conn.on('close',()=>{if(!joined)fail({type:'peer-unavailable'});else if(mp===m)netLost('ホストとの接続が切れました。');});
-    conn.on('error',()=>{if(joined&&mp===m)netLost('ホストとの接続が切れました。');});
+    conn.on('close',()=>{if(!joined)fail({type:'peer-unavailable'});else if(mp===m)netLost(tr('ホストとの接続が切れました。','Lost connection to the host.'));});
+    conn.on('error',()=>{if(joined&&mp===m)netLost(tr('ホストとの接続が切れました。','Lost connection to the host.'));});
   });
 }
 function enqueue(m,fn){m.q=m.q.then(fn).catch(e=>{if(!(e instanceof Abort))console.error(e);});}
@@ -381,7 +381,7 @@ function guestMsg(m,msg){
       m.playing=true;m.hints=msg.hints;m.q=Promise.resolve();quit();G=new Mirror();showGame();break;
     case 'ev':enqueue(m,()=>guestEv(m,msg));break;
     case 'ask':enqueue(m,()=>guestAsk(m,msg));break;
-    case 'bye':netLost('ホストが部屋をとじました。');break;
+    case 'bye':netLost(tr('ホストが部屋をとじました。','The host closed the room.'));break;
   }
 }
 async function guestEv(m,msg){
@@ -424,20 +424,20 @@ function renderLobby(){
   const m=mp;if(!m||!$('#game').hidden)return;
   const host=m.role==='host',names=host?m.names():m.names,hum=host?m.seats.map(Boolean):m.hum;
   const n=hum.filter(Boolean).length;
-  const rows=[0,1,2,3].map(i=>`<tr><td>席${i+1}</td><td><b>${hum[i]?esc(names[i]):'<span style="color:var(--mute)">CPU</span>'}</b>${i===0?' <small>（ホスト）</small>':''}${!host&&i===m.seat?' <small>（あなた）</small>':''}</td><td>${hum[i]?'参加中':'CPU（'+LEVELS[m.level][0]+'）'}</td></tr>`).join('');
+  const rows=[0,1,2,3].map(i=>`<tr><td>${tr('席','Seat ')}${i+1}</td><td><b>${hum[i]?esc(names[i]):'<span style="color:var(--mute)">CPU</span>'}</b>${i===0?' <small>'+tr('（ホスト）','(host)')+'</small>':''}${!host&&i===m.seat?' <small>'+tr('（あなた）','(you)')+'</small>':''}</td><td>${hum[i]?tr('参加中','Joined'):'CPU'+tr('（','(')+LEVELS[m.level][0]+tr('）',')')}</td></tr>`).join('');
   const opt=(items,cur,k)=>items.map(([v,l])=>`<button class="btn ${cur===v?'on':''}" data-${k}="${v}" style="padding:6px 12px;font-size:13px">${l}</button>`).join(' ');
   const settings=host
-    ?`<div class="set" style="margin-top:10px"><span>対局の長さ</span><span>${opt([[1,'1局'],[4,'東風戦'],[8,'半荘戦']],m.rounds,'rr')}</span><span>CPUの強さ</span><span>${opt([[1,'やさしい'],[2,'ふつう'],[3,'つよい']],m.level,'lv')} <small style="color:var(--mute)">人数が足りない席を埋めます</small></span><span>ヒント</span><span>${opt([[true,'あり'],[false,'なし']],m.hints,'hn')}</span></div>`
-    :`<p style="color:var(--mute)">対局の長さ：${ROUNDS[m.rounds]||m.rounds}　CPUの強さ：${LEVELS[m.level][0]}　ヒント：${m.hints?'あり':'なし'}</p>`;
-  const d=overlay(`<h2>${host?'部屋':'部屋に参加中'}</h2>
-    <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><div style="color:var(--mute)">部屋コード</div><div class="code" id="r-code">${m.code}</div>${host?'<button class="btn" id="r-copy">コードをコピー</button><button class="btn" id="r-link">リンクをコピー</button>':''}</div>
-    <p style="color:var(--mute);font-size:13px">${host?'友だちは「遊ぶ」→「部屋に入る」でこのコードを入力します。2人以上そろったら始められます。':'ホストが始めるのを待っています。'}</p>
+    ?`<div class="set" style="margin-top:10px"><span>${tr('対局の長さ','Round length')}</span><span>${opt([[1,ROUNDS[1]],[4,ROUNDS[4]],[8,ROUNDS[8]]],m.rounds,'rr')}</span><span>${tr('CPUの強さ','CPU strength')}</span><span>${opt([[1,LEVELS[1][0]],[2,LEVELS[2][0]],[3,LEVELS[3][0]]],m.level,'lv')} <small style="color:var(--mute)">${tr('人数が足りない席を埋めます','Fills empty seats')}</small></span><span>${tr('ヒント','Hints')}</span><span>${opt([[true,tr('あり','On')],[false,tr('なし','Off')]],m.hints,'hn')}</span></div>`
+    :`<p style="color:var(--mute)">${tr('対局の長さ','Round length')}${tr('：',': ')}${ROUNDS[m.rounds]||m.rounds}${tr('　','  ')}${tr('CPUの強さ','CPU strength')}${tr('：',': ')}${LEVELS[m.level][0]}${tr('　','  ')}${tr('ヒント','Hints')}${tr('：',': ')}${m.hints?tr('あり','On'):tr('なし','Off')}</p>`;
+  const d=overlay(`<h2>${host?tr('部屋','Room'):tr('部屋に参加中','In room')}</h2>
+    <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><div style="color:var(--mute)">${tr('部屋コード','Room code')}</div><div class="code" id="r-code">${m.code}</div>${host?'<button class="btn" id="r-copy">'+tr('コードをコピー','Copy code')+'</button><button class="btn" id="r-link">'+tr('リンクをコピー','Copy link')+'</button>':''}</div>
+    <p style="color:var(--mute);font-size:13px">${host?tr('友だちは「遊ぶ」→「部屋に入る」でこのコードを入力します。2人以上そろったら始められます。','Friends enter this code under Play → Join a room. You can start once 2 or more players are in.'):tr('ホストが始めるのを待っています。','Waiting for the host to start.')}</p>
     <table>${rows}</table>${settings}
-    <div class="row-btns"><span style="margin-right:auto;color:var(--mute)">参加者 ${n}/4</span><button class="btn" id="r-leave">${host?'部屋をとじる':'ぬける'}</button>${host?`<button class="btn gold" id="r-start" ${n<2?'disabled':''}>${n<2?'もう1人待っています':'対局を始める'}</button>`:''}</div>`,'room');
+    <div class="row-btns"><span style="margin-right:auto;color:var(--mute)">${tr('参加者','Players')} ${n}/4</span><button class="btn" id="r-leave">${host?tr('部屋をとじる','Close room'):tr('ぬける','Leave')}</button>${host?`<button class="btn gold" id="r-start" ${n<2?'disabled':''}>${n<2?tr('もう1人待っています','Waiting for 1 more'):tr('対局を始める','Start game')}</button>`:''}</div>`,'room');
   d.querySelector('#r-leave').onclick=()=>{Sound.play('click');toTitle();};
   if(!host)return;
   const copy=(btn,text)=>{
-    const done=()=>{const o=btn.textContent;btn.textContent='コピーしました';setTimeout(()=>{if(btn.isConnected)btn.textContent=o;},1500);};
+    const done=()=>{const o=btn.textContent;btn.textContent=tr('コピーしました','Copied!');setTimeout(()=>{if(btn.isConnected)btn.textContent=o;},1500);};
     try{navigator.clipboard.writeText(text).then(done,()=>{});}catch(e){}
   };
   d.querySelector('#r-copy').onclick=e=>copy(e.currentTarget,m.code);
